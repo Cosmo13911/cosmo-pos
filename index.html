@@ -469,7 +469,7 @@ body #billToast.centered {
 <label>ค่าบริการ / แพ็ก (บาท)<input id="addonPrice" type="number" required min="0" max="999999" step="0.01" inputmode="decimal" disabled></label>
 </div></details>
 <fieldset class="section"><legend><svg class="pos-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7zm-10 10 10 5 10-5M2 17l10 5 10-5"/></svg> บริการเสริม <small id="serviceTotal"></small></legend><div>
-<div id="addons" class="choices"><button type="button" data-addon="post" aria-pressed="false">ลงคลิปให้</button><button type="button" data-addon="shop" aria-pressed="false">บัญชีร้าน</button><button type="button" data-addon="rush" aria-pressed="false">งานด่วน</button></div>
+<div id="addons" class="choices"><button type="button" data-addon="self" aria-pressed="false">บัญชีตัวเอง</button><button type="button" data-addon="shop" aria-pressed="false">บัญชีร้าน</button></div>
 
 </div></fieldset>
 <div class="head section"><label for="qty">จำนวนแพ็ก</label><div class="actions"><button id="minus" aria-label="ลดจำนวน"><svg class="pos-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><input id="qty" type="number" min="1" max="99" step="1" inputmode="numeric" value="1" required><button id="plus" aria-label="เพิ่มจำนวน"><svg class="pos-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
@@ -555,9 +555,8 @@ body #billToast.centered {
 <div class="table"><table><thead><tr><th>แพ็ก (คูปอง)</th><th>โบนัส (คูปอง)</th><th>ราคาเต็ม (฿)</th><th>ลด 37% (ตามป้าย) (฿)</th><th></th></tr></thead><tbody id="settingsRows"></tbody></table></div>
 <button type="button" id="newPack" style="margin-top:10px">+ เพิ่มแพ็ก</button>
 <div class="two section">
-<label>ค่าลงคลิป (฿)<input id="settingPost" type="number" required min="0" max="999999" step=".01"></label>
+<label>ค่าบัญชีตัวเอง (฿)<input id="settingSelf" type="number" required min="0" max="999999" step=".01"></label>
 <label>ค่าบัญชีร้าน (฿)<input id="settingShop" type="number" required min="0" max="999999" step=".01"></label>
-<label>ค่างานด่วน (฿)<input id="settingRush" type="number" required min="0" max="999999" step=".01"></label>
 <label>หมายเลข PromptPay<input id="phone" required inputmode="numeric" pattern="0[0-9]{9}|[0-9]{13}" maxlength="13" autocomplete="off"></label>
 <label>โปรเริ่มต้น<select id="defaultPromo"><option value="poster">ลด 37% (ตามป้าย)</option><option value="15">ลด 15%</option><option value="50">ลด 50%</option><option value="regular">ราคาเต็ม</option></select></label>
 </div>
@@ -1887,24 +1886,25 @@ const defaults = {packs:[
   {q:300,bonus:0,base:26825,poster:16900},
   {q:200,bonus:0,base:18253,poster:11500},
   {q:100,bonus:0,base:9365,poster:5900}
-], post:2000, shop:3900, rush:5900, promo:'poster'};
+], self:0, shop:1000, promo:'poster'};
 const statuses = ['รอยืนยัน','รอชำระเงิน','ชำระเงินแล้ว'];
 const promoNames = {returning:'ลูกค้าเก่า ลด 37%',poster:'ลด 37% (ตามป้าย)',15:'ลด 15%',50:'ลด 50%',regular:'ราคาเต็ม',custom:'กำหนดเอง'};
-const addonNames = {post:'ลงคลิปให้',shop:'บัญชีร้าน',rush:'งานด่วน'};
+const addonNames = {self:'บัญชีตัวเอง',shop:'บัญชีร้าน',post:'ลงคลิปให้',rush:'งานด่วน'};
 const billDate = new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'});
 const storageKey = 'cosmo-pos-v2';
-const pricingVersion = 'cosmo-2026-700-37';
+const pricingVersion = 'cosmo-2026-700-37-addons';
 let data = {config:{...defaults,pricingVersion}, bills:[]};
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved?.config?.packs?.length && Array.isArray(saved.bills)) {
-    if (!Object.hasOwn(saved.config,'shop')) {
-      saved.config.post=defaults.post;
-      saved.config.shop=defaults.shop;
-    }
     if (saved.config.pricingVersion !== pricingVersion) {
-      saved.config={...saved.config,packs:defaults.packs,promo:defaults.promo,pricingVersion};
+      const nextPacks = saved.config.pricingVersion === 'cosmo-2026-700-37' ? saved.config.packs : defaults.packs;
+      saved.config={...saved.config,packs:nextPacks,self:defaults.self,shop:defaults.shop,promo:defaults.promo,pricingVersion};
+      delete saved.config.post;
+      delete saved.config.rush;
     }
+    if (!Object.hasOwn(saved.config,'self')) saved.config.self=defaults.self;
+    if (!Object.hasOwn(saved.config,'shop')) saved.config.shop=defaults.shop;
     if (saved.config.promo==='returning') saved.config.promo='poster';
     if (saved.config.promptpayVersion !== 2) {
       saved.config.phone=lockedMerchant.phone;
@@ -2128,7 +2128,8 @@ function renderAddon() {
     const key = button.dataset.addon;
     button.setAttribute('aria-pressed',key===addon);
     const price = key===addon ? Math.round($('addonPrice').valueAsNumber*100) : data.config[key];
-    button.innerHTML = posIcons[{post:'Video',shop:'Users',rush:'Zap'}[key]]+addonNames[key]+posIcons.CircleCheck+(Number.isFinite(price)?'<small>'+money(price)+'</small>':'');
+    const priceLabel = Number.isFinite(price) ? '<small>'+(price === 0 ? 'Free' : '+'+money(price))+'</small>' : '';
+    button.innerHTML = posIcons[{self:'UserRound',shop:'Users'}[key]]+addonNames[key]+posIcons.CircleCheck+priceLabel;
   });
   $('addonPrice').disabled = !addon;
 }
@@ -2239,9 +2240,8 @@ function settingsRow(pack) {
 function renderSettings() {
   $('settingsRows').replaceChildren();
   data.config.packs.forEach(settingsRow);
-  $('settingPost').value=baht(data.config.post);
+  $('settingSelf').value=baht(data.config.self);
   $('settingShop').value=baht(data.config.shop);
-  $('settingRush').value=baht(data.config.rush);
   $('phone').value=merchantDetails().phone;
   $('recipient').value=merchantDetails().recipient;
   $('support').value=lockedMerchant.support;
@@ -2269,9 +2269,8 @@ $('settingsForm').onsubmit = event => {
     packs,
     phone:$('phone').value.trim(),
     promptpayVersion:2,
-    post:Math.round($('settingPost').valueAsNumber*100),
+    self:Math.round($('settingSelf').valueAsNumber*100),
     shop:Math.round($('settingShop').valueAsNumber*100),
-    rush:Math.round($('settingRush').valueAsNumber*100),
     promo:$('defaultPromo').value
   };
   if(!saveData({...data,config})) { $('settingsFeedback').textContent='บันทึกการตั้งค่าไม่ได้'; return; }
